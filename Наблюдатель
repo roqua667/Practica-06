@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+
+namespace StockExchangeSystem{
+    public interface IObserver{
+        void Update(string stockName, decimal newPrice);
+    }
+
+    public interface ISubject{
+        void Subscribe(string stockName, IObserver observer);
+        void Unsubscribe(string stockName, IObserver observer);
+        void Notify(string stockName, decimal newPrice);
+    }
+
+    public class StockExchange : ISubject{
+        private readonly Dictionary<string, decimal> _stocks = new Dictionary<string, decimal>();
+        private readonly Dictionary<string, List<IObserver>> _subscribers =
+            new Dictionary<string, List<IObserver>>();
+
+        public void AddStock(string name, decimal price){
+            _stocks[name] = price;
+            if (!_subscribers.ContainsKey(name))
+                _subscribers[name] = new List<IObserver>();
+        }
+
+        public void Subscribe(string stockName, IObserver observer){
+            if (_subscribers.ContainsKey(stockName))
+                _subscribers[stockName].Add(observer);
+        }
+
+        public void Unsubscribe(string stockName, IObserver observer){
+            if (_subscribers.ContainsKey(stockName))
+                _subscribers[stockName].Remove(observer);
+        }
+
+        public void UpdatePrice(string name, decimal newPrice){
+            if (!_stocks.ContainsKey(name))
+                return;
+
+            _stocks[name] = newPrice;
+            Notify(name, newPrice);
+        }
+
+        public void Notify(string stockName, decimal newPrice){
+            if (!_subscribers.ContainsKey(stockName))
+                return;
+
+            foreach (var observer in _subscribers[stockName])
+                observer.Update(stockName, newPrice);
+        }
+    }
+
+    public class Trader : IObserver{
+        private readonly string _name;
+
+        public Trader(string name){
+            _name = name;
+        }
+
+        public void Update(string stockName, decimal newPrice){
+            Console.WriteLine($"Трейдер {_name}: {stockName} новая цена {newPrice}");
+        }
+    }
+    public class TradingRobot : IObserver{
+        private readonly string _name;
+        private readonly decimal _buyThreshold;
+        private readonly decimal _sellThreshold;
+
+        public TradingRobot(string name, decimal buyThreshold, decimal sellThreshold){
+            _name = name;
+            _buyThreshold = buyThreshold;
+            _sellThreshold = sellThreshold;
+        }
+        public void Update(string stockName, decimal newPrice){
+            if (newPrice <= _buyThreshold)
+                Console.WriteLine($"Робот {_name}: Покупка {stockName} по {newPrice}");
+            else if (newPrice >= _sellThreshold)
+                Console.WriteLine($"Робот {_name}: Продажа {stockName} по {newPrice}");
+        }
+    }
+
+    class Program{
+        static void Main(string[] args){
+            StockExchange exchange = new StockExchange();
+
+            exchange.AddStock("Компания Технологий", 150m);
+            exchange.AddStock("Интернет Компания", 2800m);
+            exchange.AddStock("Производитель Электромобилей", 700m);
+
+            Trader trader1 = new Trader("Нурсултан");
+            Trader trader2 = new Trader("Дарига");
+
+            TradingRobot robot1 = new TradingRobot("R1", 140m, 160m);
+            TradingRobot robot2 = new TradingRobot("R2", 650m, 750m);
+
+            exchange.Subscribe("Компания Технологий", trader1);
+            exchange.Subscribe("Компания Технологий", robot1);
+
+            exchange.Subscribe("Производитель Электромобилей", trader2);
+            exchange.Subscribe("Производитель Электромобилей", robot2);
+
+            exchange.Subscribe("Интернет Компания", trader1);
+
+            exchange.UpdatePrice("Компания Технологий", 155m);
+            exchange.UpdatePrice("Производитель Электромобилей", 640m);
+            exchange.UpdatePrice("Интернет Компания", 2850m);
+
+            exchange.Unsubscribe("Компания Технологий", robot1);
+
+            exchange.UpdatePrice("Компания Технологий", 135m);
+
+            Console.ReadLine();
+        }
+    }
+}
