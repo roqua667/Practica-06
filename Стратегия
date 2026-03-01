@@ -1,0 +1,141 @@
+using System;
+
+namespace TravelBookingSystem{
+    public interface ICostCalculationStrategy{
+        decimal CalculateCost(TravelRequest request);
+    }
+
+    public enum ServiceClass{
+        Econom,
+        Busines
+    }
+
+    public enum PassengerType{
+        Adult,
+        Child,
+        Pensioner
+    }
+
+    public class TravelRequest{
+        public double DistanceKm { get; set; }
+        public int PassengerCount { get; set; }
+        public ServiceClass ServiceClass { get; set; }
+        public PassengerType PassengerType { get; set; }
+        public bool HasExtraBaggage { get; set; }
+    }
+
+    public class AirplaneCostStrategy : ICostCalculationStrategy{
+        public decimal CalculateCost(TravelRequest request){
+            decimal rate = 0.5m;
+            decimal cost = (decimal)request.DistanceKm * rate;
+
+            if (request.ServiceClass == ServiceClass.Business)
+                cost *= 1.8m;
+
+            return cost;
+        }
+    }
+
+    public class TrainCostStrategy : ICostCalculationStrategy{
+        public decimal CalculateCost(TravelRequest request){
+            decimal rate = 0.25m;
+            decimal cost = (decimal)request.DistanceKm * rate;
+
+            if (request.ServiceClass == ServiceClass.Business)
+                cost *= 1.4m;
+
+            return cost;
+        }
+    }
+
+    public class BusCostStrategy : ICostCalculationStrategy{
+        public decimal CalculateCost(TravelRequest request){
+            decimal rate = 0.15m;
+            return (decimal)request.DistanceKm * rate;
+        }
+    }
+
+    public class TravelBookingContext{
+        private ICostCalculationStrategy _strategy;
+
+        public void SetStrategy(ICostCalculationStrategy strategy){
+            _strategy = strategy;
+        }
+
+        public decimal CalculateTotalCost(TravelRequest request){
+            if (_strategy == null)
+                throw new InvalidOperationException();
+
+            decimal cost = _strategy.CalculateCost(request);
+            cost *= request.PassengerCount;
+            switch (request.PassengerType){
+                case PassengerType.Child:
+                    cost *= 0.7m;
+                    break;
+                case PassengerType.Pensioner:
+                    cost *= 0.8m;
+                    break;
+            }
+
+            if (request.HasExtraBaggage)
+                cost += 50m * request.PassengerCount;
+
+            return cost;
+        }
+    }
+
+    class Program{
+        static void Main(string[] args){
+            TravelBookingContext context = new TravelBookingContext();
+
+            Console.WriteLine("1 самолет");
+            Console.WriteLine("2 поезд");
+            Console.WriteLine("3 автобус");
+
+            string transport = Console.ReadLine();
+
+            switch (transport){
+                case "1":
+                    context.SetStrategy(new AirplaneCostStrategy());
+                    break;
+                case "2":
+                    context.SetStrategy(new TrainCostStrategy());
+                    break;
+                case "3":
+                    context.SetStrategy(new BusCostStrategy());
+                    break;
+                default:
+                    return;
+            }
+
+            TravelRequest request = new TravelRequest();
+
+            Console.Write("Расстояние ");
+            request.DistanceKm = double.Parse(Console.ReadLine());
+
+            Console.Write("Количество пассажиров ");
+            request.PassengerCount = int.Parse(Console.ReadLine());
+
+            Console.WriteLine("1 Econom, 2 Busines");
+            request.ServiceClass = Console.ReadLine() == "2"
+                ? ServiceClass.Business
+                : ServiceClass.Economy;
+
+            Console.WriteLine("1 взрослый 2 ребенок 3 пенсионер");
+            string type = Console.ReadLine();
+
+            request.PassengerType = type switch{
+                "2" => PassengerType.Child,
+                "3" => PassengerType.Pensioner,
+                _ => PassengerType.Adult
+            };
+
+            Console.WriteLine("Доп багаж y/n");
+            request.HasExtraBaggage = Console.ReadLine().ToLower() == "y";
+
+            decimal total = context.CalculateTotalCost(request);
+
+            Console.WriteLine($"Итоговая стоимость: {total}");
+        }
+    }
+}
